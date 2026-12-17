@@ -3,6 +3,14 @@
 APP_NAME = MarkdownViewer
 VENDOR_DIR = Sources/MarkdownViewerLib/Resources/vendor
 
+# SwiftUI in SDK 27+ implements @State as a macro from the SwiftUIMacros plugin,
+# which ships only with full Xcode. With CommandLineTools alone, build against
+# the newest SDK that still declares @State as a property wrapper.
+ifeq ($(wildcard /Applications/Xcode*.app),)
+  SWIFT_SDK ?= $(shell xcrun --sdk macosx26.5 --show-sdk-path 2>/dev/null)
+endif
+SWIFT_SDK_FLAG = $(if $(SWIFT_SDK),--sdk "$(SWIFT_SDK)")
+
 # Pinned versions
 MARKED_VERSION = 15.0.8
 MERMAID_VERSION = 11.13.0
@@ -49,10 +57,10 @@ verify-deps:
 	@echo "All checksums verified."
 
 build: deps
-	swift build -c release
+	swift build -c release $(SWIFT_SDK_FLAG)
 
 test:
-	swift test
+	swift test $(SWIFT_SDK_FLAG)
 
 icon:
 	swift scripts/generate-icon.swift
@@ -61,7 +69,7 @@ app: build icon
 	@rm -rf $(APP_NAME).app
 	@mkdir -p $(APP_NAME).app/Contents/MacOS
 	@mkdir -p $(APP_NAME).app/Contents/Resources
-	@BIN_PATH=$$(swift build -c release --show-bin-path) && \
+	@BIN_PATH=$$(swift build -c release $(SWIFT_SDK_FLAG) --show-bin-path) && \
 		cp "$$BIN_PATH/$(APP_NAME)" $(APP_NAME).app/Contents/MacOS/ && \
 		cp -r "$$BIN_PATH/MarkdownViewer_MarkdownViewerLib.bundle" $(APP_NAME).app/Contents/Resources/ 2>/dev/null || true
 	@cp Info.plist $(APP_NAME).app/Contents/
